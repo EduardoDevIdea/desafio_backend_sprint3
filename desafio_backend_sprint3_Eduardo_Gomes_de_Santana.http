@@ -1,0 +1,6 @@
+@desafio_backend_sprint3_Eduardo_Gomes_de_Santana_HostAddress = http://localhost:5236
+
+GET {{desafio_backend_sprint3_Eduardo_Gomes_de_Santana_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
