@@ -1,27 +1,27 @@
-namespace desafio_backend_sprint3_Eduardo_Gomes_de_Santana
-{
-    public class Program
-    {
-        public static void Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Data;
+using Microsoft.EntityFrameworkCore;
 
-            // Add services to the container.
+var builder = WebApplication.CreateBuilder(args);
 
-            builder.Services.AddControllers();
+// ---- 1) Registro de serviços no container de DI ----
 
-            var app = builder.Build();
+builder.Services.AddControllers();
 
-            // Configure the HTTP request pipeline.
+// Registra o AppDbContext com o provider MySQL (Pomelo)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
-            app.UseHttpsRedirection();
+// (Swagger será configurado no Passo 10)
 
-            app.UseAuthorization();
+var app = builder.Build();
 
+// ---- 2) Pipeline de requisições (middlewares) ----
 
-            app.MapControllers();
+app.UseHttpsRedirection();
 
-            app.Run();
-        }
-    }
-}
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();

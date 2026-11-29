@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("desafio_backend_sprint3_Eduardo_Gomes_de_Santana")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7c29386b5ffab8fe23d4512a3a18d767f27b0659")]
 [assembly: System.Reflection.AssemblyProductAttribute("desafio_backend_sprint3_Eduardo_Gomes_de_Santana")]
 [assembly: System.Reflection.AssemblyTitleAttribute("desafio_backend_sprint3_Eduardo_Gomes_de_Santana")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
