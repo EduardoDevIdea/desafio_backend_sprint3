@@ -9,7 +9,11 @@ obj/
 *.userosscache
 *.sln.docstates
 
-
+# ---- Configurações sensíveis (NÃO versionar) ----
+appsettings.Development.json
+appsettings.*.local.json
+*.local.json
+.env
 
 # ---- Testes / cobertura ----
 TestResults/
