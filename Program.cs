@@ -1,34 +1,62 @@
+using System.Text;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Data;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Middleware;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Repositories;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---- 1) Registro de serviços no container de DI ----
+// ---- 1) Registro de serviços ----
 
 builder.Services.AddControllers();
 
-// DbContext (já estava do Passo 3)
+// DbContext (já existente)
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
-// Repositórios e serviços (Passo 5)
+// Repositórios e serviços (já existentes)
 builder.Services.AddScoped<IContaRepository, ContaRepository>();
 builder.Services.AddScoped<IContaService, ContaService>();
 
+// ---- NOVO: Autenticação JWT ----
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("Jwt:Key não configurada.");
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+        };
+    });
+
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
-// ---- 2) Pipeline de requisições (middlewares) ----
+// ---- 2) Pipeline ----
 
-// middleware de exceção deve ser o PRIMEIRO do pipeline,
-// para capturar exceções de todos os middlewares seguintes.
 app.UseMiddleware<ExceptionMiddleware>();
 
 app.UseHttpsRedirection();
+
+// NOVO: UseAuthentication ANTES de UseAuthorization
+app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 
 app.Run();
