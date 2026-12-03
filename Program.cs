@@ -1,4 +1,5 @@
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Data;
+using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Middleware;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Repositories;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Services;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,10 @@ builder.Services.AddScoped<IContaService, ContaService>();
 var app = builder.Build();
 
 // ---- 2) Pipeline de requisições (middlewares) ----
+
+// middleware de exceção deve ser o PRIMEIRO do pipeline,
+// para capturar exceções de todos os middlewares seguintes.
+app.UseMiddleware<ExceptionMiddleware>();
 
 app.UseHttpsRedirection();
 app.UseAuthorization();

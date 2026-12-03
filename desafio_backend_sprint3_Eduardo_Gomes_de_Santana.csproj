@@ -7,10 +7,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Folder Include="Middleware\" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<!-- EF Core 10: versão alinhada com a dependência transitiva do Design (10.0.8).
 		     Todos os pacotes do EF Core devem usar a mesma versão para evitar erro NU1605. -->
 		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.8" />
