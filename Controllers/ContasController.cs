@@ -1,11 +1,13 @@
 ﻿using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.DTOs;
 using desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     public class ContasController : ControllerBase
     {
         private readonly IContaService _service;
@@ -51,6 +53,7 @@ namespace desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Policy = "AdminOnly")]
         public async Task<IActionResult> Update(int id, [FromBody] ContaUpdateDto dto)
         {
             var conta = await _service.UpdateAsync(id, dto);
@@ -60,6 +63,7 @@ namespace desafio_backend_sprint3_Eduardo_Gomes_de_Santana.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Policy = "AdminOnly")]
         public async Task<IActionResult> Delete(int id)
         {
             var deleted = await _service.DeleteAsync(id);
