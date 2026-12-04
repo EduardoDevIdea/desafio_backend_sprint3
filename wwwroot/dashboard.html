@@ -1,0 +1,52 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio Sprint 3 - Contas</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="topbar">
+        <h1>API Bancária — Contas</h1>
+        <div class="topbar-actions">
+            <span id="user-info"></span>
+            <button id="logout-btn" class="btn-secondary">Sair</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Botão de nova conta (funcionalidade do Passo 14) -->
+        <div class="toolbar">
+            <button id="new-account-btn" class="btn-primary" disabled title="Disponível no Passo 14">+ Nova Conta</button>
+            <button id="reload-btn" class="btn-secondary">Atualizar</button>
+        </div>
+
+        <!-- Mensagens de feedback -->
+        <div id="message" class="message hidden"></div>
+
+        <!-- Tabela de contas -->
+        <table id="contas-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Número</th>
+                    <th>Titular</th>
+                    <th>Tipo</th>
+                    <th>Saldo</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="contas-tbody">
+                <!-- Linhas serão inseridas dinamicamente pelo JS -->
+            </tbody>
+        </table>
+
+        <div id="empty-state" class="hidden">
+            Nenhuma conta encontrada.
+        </div>
+    </main>
+
+    <script src="dashboard.js"></script>
+</body>
+</html>

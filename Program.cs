@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Microsoft.OpenApi;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -100,6 +99,16 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Habilita o fornecimento de arquivos da pasta wwwroot
+// 1. Reescreve a URL da raiz (/) para /index.html
+app.UseDefaultFiles();
+
+// 2. Serve o arquivo estático solicitado (o index.html reescrito)
+app.UseStaticFiles();
+
+// 3. Mapeia os demais assets (sua configuração atual)
+app.MapStaticAssets();
 
 // UseAuthentication ANTES de UseAuthorization
 app.UseAuthentication();
