@@ -1,7 +1,8 @@
 ﻿// ============================================================
-// dashboard.js — Passos 13 e 14
-// - Passo 13: listagem dinâmica de contas (GET /api/contas)
+// dashboard.js — Passos 13, 14 e 15
+// - Passo 13: listagem dinâmica (GET /api/contas)
 // - Passo 14: modal de cadastro (POST /api/contas)
+// - Passo 15: edição (PUT) e exclusão (DELETE) via interface
 // ============================================================
 
 // ========== Configuração inicial ==========
@@ -15,9 +16,7 @@ if (!token) {
 // Extrai o nome do usuário do payload do JWT (para exibir na topbar)
 function extrairNomeDoToken(jwt) {
     try {
-        // O JWT tem 3 partes separadas por "."; a do meio é o payload (base64url)
         const payload = JSON.parse(atob(jwt.split('.')[1]));
-        // O claim "name" ou "sub" (subject) contém o username
         return payload.name || payload.sub || 'Usuário';
     } catch {
         return 'Usuário';
@@ -40,7 +39,6 @@ function mostrarMensagem(texto, tipo = 'success') {
     const el = document.getElementById('message');
     el.textContent = texto;
     el.className = `message ${tipo}`;
-    // Limpa a mensagem após 4 segundos
     setTimeout(() => { el.className = 'message hidden'; }, 4000);
 }
 
@@ -56,13 +54,11 @@ async function carregarContas() {
     const emptyState = document.getElementById('empty-state');
 
     try {
-        // Chama GET /api/contas com o token JWT
         const response = await fetch('/api/contas', {
             method: 'GET',
             headers: authHeaders()
         });
 
-        // Se o token expirou ou é inválido, volta para o login
         if (response.status === 401) {
             sessionStorage.removeItem('jwtToken');
             window.location.href = '/index.html';
@@ -74,8 +70,6 @@ async function carregarContas() {
         }
 
         const contas = await response.json();
-
-        // Limpa a tabela
         tbody.innerHTML = '';
 
         if (contas.length === 0) {
@@ -85,7 +79,6 @@ async function carregarContas() {
 
         emptyState.classList.add('hidden');
 
-        // Cria uma linha por conta
         contas.forEach(conta => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -95,8 +88,8 @@ async function carregarContas() {
                 <td><span class="badge badge-${conta.tipoConta.toLowerCase()}">${conta.tipoConta}</span></td>
                 <td class="saldo">${formatarMoeda(conta.saldo)}</td>
                 <td class="acoes">
-                    <button class="btn-edit" data-id="${conta.id}" disabled title="Disponível no Passo 15">Editar</button>
-                    <button class="btn-delete" data-id="${conta.id}" disabled title="Disponível no Passo 15">Excluir</button>
+                    <button class="btn-edit" data-id="${conta.id}">Editar</button>
+                    <button class="btn-delete" data-id="${conta.id}">Excluir</button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -106,33 +99,61 @@ async function carregarContas() {
     }
 }
 
-// ========== Modal de cadastro (Passo 14) ==========
+// ========== Modal — cadastro e edição (Passos 14 e 15) ==========
 
-// Referências aos elementos do modal
 const modal = document.getElementById('account-modal');
 const form = document.getElementById('account-form');
 const submitBtn = document.getElementById('submit-btn');
 const modalMessage = document.getElementById('modal-message');
+const modalTitle = document.getElementById('modal-title');
 
-// Abre o modal limpando o formulário e restaurando o estado inicial
-function abrirModal() {
+// Estado do modal: 'criar' ou 'editar'
+let modoEdicao = false;
+let contaEditandoId = null;
+
+// Abre o modal. Se `conta` for passada, entra em modo edição.
+function abrirModal(conta = null) {
     form.reset();
-    // Restaura o valor padrão do saldo
-    document.getElementById('saldoInicial').value = '0';
-    // Esconde campos condicionais (o tipo ainda não foi escolhido)
-    atualizarCamposCondicionais();
-    // Limpa mensagem anterior
     modalMessage.className = 'message hidden';
-    // Mostra o modal
+
+    if (conta) {
+        // Modo edição: preenche os campos
+        modoEdicao = true;
+        contaEditandoId = conta.id;
+
+        modalTitle.textContent = 'Editar Conta';
+        submitBtn.textContent = 'Salvar';
+
+        document.getElementById('numeroConta').value = conta.numeroConta;
+        document.getElementById('numeroConta').readOnly = true;   // não se altera número
+        document.getElementById('titular').value = conta.titular;
+        document.getElementById('saldoInicial').value = conta.saldo;
+        document.getElementById('saldoInicial').readOnly = true; // saldo não é alterado por aqui
+        document.getElementById('tipoConta').value = conta.tipoConta.toLowerCase();
+        document.getElementById('tipoConta').disabled = true;    // tipo não é alterado por aqui
+    } else {
+        // Modo criação
+        modoEdicao = false;
+        contaEditandoId = null;
+
+        modalTitle.textContent = 'Nova Conta';
+        submitBtn.textContent = 'Cadastrar';
+
+        document.getElementById('numeroConta').readOnly = false;
+        document.getElementById('saldoInicial').readOnly = false;
+        document.getElementById('saldoInicial').value = '0';
+        document.getElementById('tipoConta').disabled = false;
+    }
+
+    atualizarCamposCondicionais();
     modal.classList.remove('hidden');
 }
 
-// Fecha o modal
 function fecharModal() {
     modal.classList.add('hidden');
 }
 
-// Mostra/esconde os campos específicos conforme o tipo de conta escolhido
+// Mostra/esconde os campos específicos conforme o tipo de conta
 function atualizarCamposCondicionais() {
     const tipo = document.getElementById('tipoConta').value;
     document.getElementById('campo-taxa-saque').classList.toggle('hidden', tipo !== 'corrente');
@@ -140,64 +161,85 @@ function atualizarCamposCondicionais() {
     document.getElementById('campo-limite-emprestimo').classList.toggle('hidden', tipo !== 'empresarial');
 }
 
-// Envia o formulário para POST /api/contas
-async function cadastrarConta(event) {
-    event.preventDefault();   // impede o envio "tradicional" do form (recarregar a página)
+// Envia o formulário: POST se modo criação, PUT se modo edição
+async function salvarConta(event) {
+    event.preventDefault();
     submitBtn.disabled = true;
     modalMessage.className = 'message hidden';
 
-    // Monta o DTO a partir dos campos
     const tipo = document.getElementById('tipoConta').value;
-    const dto = {
-        numeroConta: document.getElementById('numeroConta').value.trim(),
-        titular: document.getElementById('titular').value.trim(),
-        saldoInicial: parseFloat(document.getElementById('saldoInicial').value) || 0,
-        tipoConta: tipo
-    };
+    const titular = document.getElementById('titular').value.trim();
 
-    // Adiciona o campo específico do tipo escolhido (a API aceita os 3 como nullable)
-    if (tipo === 'corrente') {
-        dto.taxaSaque = parseFloat(document.getElementById('taxaSaque').value) || 0;
-    } else if (tipo === 'poupanca') {
-        dto.taxaRendimento = parseFloat(document.getElementById('taxaRendimento').value) || 0;
-    } else if (tipo === 'empresarial') {
-        dto.limiteEmprestimo = parseFloat(document.getElementById('limiteEmprestimo').value) || 0;
+    let url, method, body;
+
+    if (modoEdicao) {
+        // PUT /api/contas/{id} — só o Titular é alterável (ContaUpdateDto)
+        url = `/api/contas/${contaEditandoId}`;
+        method = 'PUT';
+        body = JSON.stringify({ titular });
+    } else {
+        // POST /api/contas
+        const dto = {
+            numeroConta: document.getElementById('numeroConta').value.trim(),
+            titular,
+            saldoInicial: parseFloat(document.getElementById('saldoInicial').value) || 0,
+            tipoConta: tipo
+        };
+
+        if (tipo === 'corrente') {
+            dto.taxaSaque = parseFloat(document.getElementById('taxaSaque').value) || 0;
+        } else if (tipo === 'poupanca') {
+            dto.taxaRendimento = parseFloat(document.getElementById('taxaRendimento').value) || 0;
+        } else if (tipo === 'empresarial') {
+            dto.limiteEmprestimo = parseFloat(document.getElementById('limiteEmprestimo').value) || 0;
+        }
+
+        url = '/api/contas';
+        method = 'POST';
+        body = JSON.stringify(dto);
     }
 
     try {
-        const response = await fetch('/api/contas', {
-            method: 'POST',
+        const response = await fetch(url, {
+            method,
             headers: authHeaders(),
-            body: JSON.stringify(dto)
+            body
         });
 
-        // Token expirado → volta ao login
+        // Token expirado/inválido
         if (response.status === 401) {
             sessionStorage.removeItem('jwtToken');
             window.location.href = '/index.html';
             return;
         }
 
-        // Erros (400 validação / 400 negócio / 500)
+        // Sem permissão (User tentando PUT)
+        if (response.status === 403) {
+            throw new Error('Você não tem permissão para esta operação. Apenas administradores podem editar contas.');
+        }
+
+        // Conta não encontrada (removida por outro usuário)
+        if (response.status === 404) {
+            throw new Error('Conta não encontrada. Ela pode ter sido removida.');
+        }
+
+        // Outros erros (400 validação/negócio, 500)
         if (!response.ok) {
-            let mensagem = `Erro ao cadastrar (HTTP ${response.status}).`;
+            let mensagem = `Erro ao salvar (HTTP ${response.status}).`;
             try {
                 const erro = await response.json();
-                if (erro.mensagem) {
-                    // Erro de negócio (ex.: número duplicado) → { mensagem: "..." }
-                    mensagem = erro.mensagem;
-                } else if (erro.errors) {
-                    // ProblemDetails do [ApiController] (validação) → { errors: { campo: ["msg"] } }
+                if (erro.mensagem) mensagem = erro.mensagem;
+                else if (erro.errors) {
                     const lista = Object.values(erro.errors).flat();
                     mensagem = lista.join(' ');
                 }
-            } catch { /* corpo não era JSON */ }
+            } catch { /* não era JSON */ }
             throw new Error(mensagem);
         }
 
-        // Sucesso: fecha o modal, avisa o usuário e recarrega a tabela
+        // Sucesso
         fecharModal();
-        mostrarMensagem('Conta cadastrada com sucesso!', 'success');
+        mostrarMensagem(modoEdicao ? 'Conta atualizada com sucesso!' : 'Conta cadastrada com sucesso!', 'success');
         await carregarContas();
 
     } catch (error) {
@@ -208,44 +250,109 @@ async function cadastrarConta(event) {
     }
 }
 
+// ========== Exclusão (Passo 15) ==========
+
+async function excluirConta(id) {
+    if (!confirm(`Tem certeza que deseja excluir a conta #${id}? Esta ação não pode ser desfeita.`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/contas/${id}`, {
+            method: 'DELETE',
+            headers: authHeaders()
+        });
+
+        if (response.status === 401) {
+            sessionStorage.removeItem('jwtToken');
+            window.location.href = '/index.html';
+            return;
+        }
+
+        if (response.status === 403) {
+            throw new Error('Apenas administradores podem excluir contas.');
+        }
+
+        if (response.status === 404) {
+            throw new Error('Conta não encontrada. Ela pode já ter sido removida.');
+        }
+
+        if (!response.ok) {
+            throw new Error(`Erro ao excluir (HTTP ${response.status}).`);
+        }
+
+        mostrarMensagem('Conta excluída com sucesso!', 'success');
+        await carregarContas();
+
+    } catch (error) {
+        mostrarMensagem(error.message, 'error');
+    }
+}
+
+// ========== Event delegation para Editar/Excluir ==========
+// As linhas da tabela são criadas dinamicamente pelo JS, então não dá para
+// registrar listener em cada botão no carregamento. Usamos event delegation
+// no tbody: escutamos cliques e filtramos pelo botão clicado.
+
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+
+    if (btn.classList.contains('btn-edit')) {
+        const id = parseInt(btn.dataset.id, 10);
+        // Busca a conta na tabela local (já carregada) para pré-preencher
+        const contas = document.querySelectorAll('#contas-tbody tr');
+        // Mais seguro: refazer o GET? Para evitar latência, extraímos da linha.
+        // Como o PUT só altera titular, precisamos de numeroConta e titular.
+        const linha = btn.closest('tr');
+        const celulas = linha.querySelectorAll('td');
+        const conta = {
+            id,
+            numeroConta: celulas[1].textContent.trim(),
+            titular: celulas[2].textContent.trim(),
+            tipoConta: celulas[3].textContent.trim(),
+            saldo: parseFloat(celulas[4].textContent.replace(/[^\d,.-]/g, '').replace(',', '.')) || 0
+        };
+        abrirModal(conta);
+    }
+
+    if (btn.classList.contains('btn-delete')) {
+        const id = parseInt(btn.dataset.id, 10);
+        excluirConta(id);
+    }
+});
+
 // ========== Inicialização ==========
 
-document.addEventListener('DOMContentLoaded', () => {
-    // Mostra o nome do usuário na topbar
+function inicializarDashboard() {
     document.getElementById('user-info').textContent = `Olá, ${extrairNomeDoToken(token)}`;
 
-    // Logout
     document.getElementById('logout-btn').addEventListener('click', () => {
         sessionStorage.removeItem('jwtToken');
         window.location.href = '/index.html';
     });
 
-    // Atualizar tabela
     document.getElementById('reload-btn').addEventListener('click', carregarContas);
-
-    // Nova conta → abre modal
-    document.getElementById('new-account-btn').addEventListener('click', abrirModal);
-
-    // Fechar modal (botão X e botão Cancelar)
+    document.getElementById('new-account-btn').addEventListener('click', () => abrirModal());
     document.getElementById('close-modal-btn').addEventListener('click', fecharModal);
     document.getElementById('cancel-btn').addEventListener('click', fecharModal);
 
-    // Fechar modal clicando fora do conteúdo (no fundo escuro)
     modal.addEventListener('click', (e) => {
         if (e.target === modal) fecharModal();
     });
 
-    // Fechar modal com Esc
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && !modal.classList.contains('hidden')) fecharModal();
     });
 
-    // Tipo de conta mudou → mostra/esconde campos condicionais
     document.getElementById('tipoConta').addEventListener('change', atualizarCamposCondicionais);
+    form.addEventListener('submit', salvarConta);
 
-    // Submit do formulário
-    form.addEventListener('submit', cadastrarConta);
-
-    // Carrega a lista inicial
     carregarContas();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarDashboard);
+} else {
+    inicializarDashboard();
+}
