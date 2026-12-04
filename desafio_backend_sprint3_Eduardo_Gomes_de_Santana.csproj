@@ -26,6 +26,7 @@
 		<!-- Override da versão transitiva do MySqlConnector para corrigir a vulnerabilidade NU1902 (GHSA-473q-m89c-ghf8).
 		     A versão 2.6.0 (trazida pelo Microting) tem vulnerabilidade de gravidade média; 2.6.2 já corrige. -->
 		<PackageReference Include="MySqlConnector" Version="2.6.2" />
+		<PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
 	</ItemGroup>
 
 </Project>
